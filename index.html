@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Swiss Roll Manifold Simulation</title>
+  <!-- Google Fonts: Outfit & Inter for classy, premium typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  
+  <!-- Three.js and OrbitControls via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Sleek Top Header -->
+    <header class="app-header">
+      <div class="header-logo">
+        <span class="logo-dot"></span>
+        <h1>Swiss Roll Manifold</h1>
+      </div>
+      <p class="header-subtitle">Interactive Geometric Space & Dimensionality Reduction Simulations</p>
+      <div class="mode-toggle-container">
+        <button id="toggle-sandbox-btn" class="mode-btn active">Sandbox Mode</button>
+        <button id="toggle-story-btn" class="mode-btn">Story Mode</button>
+        <a href="mds.html" target="_blank" class="mode-btn theory-btn" style="text-decoration: none; margin-left: 0.5rem; display: inline-flex; align-items: center; gap: 0.25rem; border-left: 1px solid var(--border-color); padding-left: 0.75rem;">MDS Deep Dive 📖</a>
+      </div>
+      <div class="nav-tabs" id="sandbox-tabs">
+        <button class="tab-btn active" data-tab="pca-tool">1. PCA as a Tool</button>
+        <button class="tab-btn" data-tab="pca-failure">2. PCA Failure</button>
+        <button class="tab-btn" data-tab="isomap">3. Isomap (Unrolling)</button>
+        <button class="tab-btn" data-tab="nn">4. Neural Warping</button>
+      </div>
+    </header>
+
+    <!-- ==========================================================================
+         TAB 1: PCA as a Tool (2D Interactive Playground)
+         ========================================================================== */ -->
+    <div id="content-pca-tool" class="dashboard-grid tab-content">
+      <!-- Sidebar Control Panel -->
+      <aside class="control-panel card">
+        <h2 class="panel-title">Data Playground</h2>
+        
+        <div class="control-group">
+          <label for="dataset2dSelect">Select Shape</label>
+          <select id="dataset2dSelect" class="form-select">
+            <option value="ellipse">Elongated Ellipse (Linear)</option>
+            <option value="curved">Curved C-Shape (Non-Linear)</option>
+          </select>
+          <span class="control-help">Linear datasets are easy to compress; curved datasets pose problems for straight lines.</span>
+        </div>
+
+        <div class="control-group">
+          <label for="pointCount2d">
+            <span>Point Density</span>
+            <span id="pointCount2dVal" class="val-badge">200</span>
+          </label>
+          <input type="range" id="pointCount2d" min="50" max="400" step="10" value="200">
+        </div>
+
+        <button id="regenerate2dBtn" class="btn btn-outline">Regenerate Data</button>
+
+        <hr class="divider">
+
+        <h2 class="panel-title">Axis Rotation</h2>
+        
+        <div class="control-group">
+          <label for="angleSlider">
+            <span>Projection Axis Angle</span>
+            <span id="angleVal" class="val-badge">0°</span>
+          </label>
+          <input type="range" id="angleSlider" min="0" max="180" step="1" value="0">
+          <span class="control-help">Rotate the blue line. We project the colored points onto this 1D subspace.</span>
+        </div>
+
+        <button id="snapPcaBtn" class="btn btn-primary">Snap to Mathematically Optimal Axis (PCA)</button>
+      </aside>
+
+      <!-- Center 2D Canvas Workspace -->
+      <main class="visualizer-container card">
+        <div class="visualizer-header">
+          <div class="viewport-title">
+            <span class="pulse-indicator blue"></span>
+            <span>2D Linear Projection Playground</span>
+          </div>
+        </div>
+        <div class="canvas-wrapper">
+          <canvas id="canvas2d"></canvas>
+        </div>
+        <div class="tutorial-overlay">
+          <p><strong>Interactive Exercise:</strong> Drag the <strong>Projection Axis Angle</strong> slider. Watch how the grey error lines shrink/grow, and how the projected dots spread out on the blue line.</p>
+        </div>
+      </main>
+
+      <!-- Right Explanation & Math Panel -->
+      <aside class="analytics-panel card">
+        <h2 class="panel-title">Maximizing Variance vs. Minimizing Error</h2>
+        
+        <div class="explanation-box">
+          <p>
+            Principal Component Analysis (PCA) finds the best line (subspace) to compress our data. It is guided by two equivalent ideas:
+          </p>
+          <ol class="explanation-list">
+            <li><strong>Maximize Variance (Spread)</strong>: Keep the projected dots as spread out as possible along the blue line so they remain distinguishable.</li>
+            <li><strong>Minimize Reconstruction Error</strong>: Keep the grey dashed projection lines (errors) as short as possible.</li>
+          </ol>
+          <p class="text-sm">
+            Drag the rotation slider and observe the graphs below. When the **variance is highest**, the **reconstruction loss is lowest**.
+          </p>
+        </div>
+
+        <hr class="divider">
+
+        <h2 class="panel-title">Real-Time Metrics</h2>
+
+        <div class="stat-group">
+          <span class="stat-label">Current Angle:</span>
+          <span id="degValDisplay" class="stat-value font-mono">0.0°</span>
+        </div>
+
+        <div class="variance-container">
+          <!-- Variance Meter -->
+          <div class="variance-bar-wrapper">
+            <div class="bar-labels">
+              <span>Projected Variance (Spread)</span>
+              <span id="varMetricVal" class="font-mono">0.00</span>
+            </div>
+            <div class="bar-track">
+              <div id="varMetricBar" class="bar-fill pc2" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <!-- Reconstruction Loss Meter -->
+          <div class="variance-bar-wrapper">
+            <div class="bar-labels">
+              <span>Reconstruction Loss (Error)</span>
+              <span id="errMetricVal" class="font-mono">0.00</span>
+            </div>
+            <div class="bar-track">
+              <div id="errMetricBar" class="bar-fill pc1" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="alert alert-info">
+          <strong>Try This:</strong> Select the **Curved C-Shape** dataset. Rotate the axis. Notice that regardless of the angle, the curved ends overlap on top of each other. A straight line is fundamentally unable to represent this geometry.
+        </div>
+      </aside>
+    </div>
+
+
+    <!-- ==========================================================================
+         TAB 2: PCA Failure (3D Swiss Roll)
+         ========================================================================== */ -->
+    <div id="content-pca-failure" class="dashboard-grid tab-content hidden">
+      <!-- Sidebar Control Panel -->
+      <aside class="control-panel card">
+        <h2 class="panel-title">Data Generation</h2>
+        
+        <div class="control-group">
+          <label for="pointCount">
+            <span>Point Density</span>
+            <span id="pointCountVal" class="val-badge">600</span>
+          </label>
+          <input type="range" id="pointCount" min="200" max="1000" step="50" value="600">
+        </div>
+
+        <div class="control-group">
+          <label for="noiseLevel">
+            <span>Noise (Perturbation)</span>
+            <span id="noiseLevelVal" class="val-badge">0.05</span>
+          </label>
+          <input type="range" id="noiseLevel" min="0" max="0.3" step="0.01" value="0.05">
+        </div>
+
+        <div class="control-group">
+          <label for="spiralTightness">
+            <span>Spiral Tightness</span>
+            <span id="spiralTightnessVal" class="val-badge">1.5</span>
+          </label>
+          <input type="range" id="spiralTightness" min="1.0" max="2.5" step="0.1" value="1.5">
+        </div>
+
+        <button id="regenerateBtn" class="btn btn-outline">Regenerate Dataset</button>
+
+        <hr class="divider">
+
+        <h2 class="panel-title">Linear Projection (PCA)</h2>
+        
+        <div class="control-group">
+          <label for="morphSlider">
+            <span>Projection Progress</span>
+            <span id="morphVal" class="val-badge">0%</span>
+          </label>
+          <input type="range" id="morphSlider" min="0" max="100" step="1" value="0">
+          <span class="control-help">Project the 3D Swiss Roll onto the 2D PCA plane.</span>
+        </div>
+
+        <div class="btn-group">
+          <button id="playMorphBtn" class="btn btn-secondary">Animate Projection</button>
+          <button id="resetMorphBtn" class="btn btn-outline">Reset</button>
+        </div>
+      </aside>
+
+      <!-- Main Visual Viewport Container -->
+      <main class="visualizer-container card">
+        <div class="visualizer-header">
+          <div class="viewport-title">
+            <span class="pulse-indicator green"></span>
+            <span id="viewportLabel">3D Space View</span>
+          </div>
+          <div class="viewport-controls">
+            <button id="resetCameraBtn" class="btn-icon" title="Reset Camera View">
+              <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+            </button>
+          </div>
+        </div>
+        
+        <div id="canvas3d" class="canvas-3d"></div>
+
+        <div class="tutorial-overlay">
+          <p><strong>Interaction Tip:</strong> Left-click and drag to rotate the 3D space. Scroll to zoom. Right-click and drag to pan.</p>
+        </div>
+      </main>
+
+      <!-- Right Explanation & Analytics Panel -->
+      <aside class="analytics-panel card">
+        <h2 class="panel-title">Why PCA Fails on Curved Data</h2>
+        
+        <div class="explanation-box">
+          <p>
+            The Swiss roll is a <strong>2D surface (manifold)</strong> curled up inside a 3D space.
+          </p>
+          <p>
+            Because PCA is a <strong>linear method</strong>, it can only project data onto a flat, straight plane. It cannot "bend" or "unwrap" the spiral layers.
+          </p>
+          <div class="alert alert-warning">
+            <strong>The Failure:</strong> When PCA flattens the spiral, it compresses different layers of the roll together. Notice how the inner spiral colors (purples/blues) get mixed directly on top of the outer spiral colors (oranges/reds) in the 2D projection.
+          </div>
+        </div>
+
+        <hr class="divider">
+
+        <h2 class="panel-title">PCA Statistics</h2>
+        
+        <div class="stat-group">
+          <span class="stat-label">Linear Dimensions Selected:</span>
+          <span class="stat-value font-mono">2 / 3</span>
+        </div>
+
+        <div class="variance-container">
+          <span class="stat-label">Explained Variance by Component:</span>
+          
+          <div class="variance-bar-wrapper">
+            <div class="bar-labels">
+              <span>PC 1 (Axis of cylinder)</span>
+              <span id="pc1VarVal" class="font-mono">0.00%</span>
+            </div>
+            <div class="bar-track">
+              <div id="pc1VarBar" class="bar-fill pc1" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <div class="variance-bar-wrapper">
+            <div class="bar-labels">
+              <span>PC 2 (Width of spiral)</span>
+              <span id="pc2VarVal" class="font-mono">0.00%</span>
+            </div>
+            <div class="bar-track">
+              <div id="pc2VarBar" class="bar-fill pc2" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <div class="variance-bar-wrapper text-muted">
+            <div class="bar-labels">
+              <span>PC 3 (Discarded dimension)</span>
+              <span id="pc3VarVal" class="font-mono">0.00%</span>
+            </div>
+            <div class="bar-track">
+              <div id="pc3VarBar" class="bar-fill pc3" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="legend-box">
+          <div class="legend-title">Principal Axis Colors:</div>
+          <div class="legend-items">
+            <span class="legend-item"><span class="legend-color pc1-color"></span>PC 1 (Red Vector)</span>
+            <span class="legend-item"><span class="legend-color pc2-color"></span>PC 2 (Green Vector)</span>
+            <span class="legend-item"><span class="legend-color pc3-color"></span>PC 3 (Blue Vector)</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+
+    <!-- ==========================================================================
+         TAB 3: Isomap Step-by-Step (Manifold learning & Unrolling)
+         ========================================================================== */ -->
+    <div id="content-isomap" class="dashboard-grid tab-content hidden">
+      <!-- Sidebar Control Panel -->
+      <aside class="control-panel card">
+        <h2 class="panel-title">Manifold Parameters</h2>
+        
+        <div class="control-group">
+          <label for="pointCountIsomap">
+            <span>Point Density</span>
+            <span id="pointCountIsomapVal" class="val-badge">300</span>
+          </label>
+          <input type="range" id="pointCountIsomap" min="150" max="450" step="25" value="300">
+          <span class="control-help">Fewer points keep graph calculations snappy.</span>
+        </div>
+
+        <div class="control-group">
+          <label for="neighborsK">
+            <span>Neighbors count (k)</span>
+            <span id="neighborsKVal" class="val-badge">6</span>
+          </label>
+          <input type="range" id="neighborsK" min="2" max="16" step="1" value="6">
+          <span class="control-help">Size of localized neighborhoods.</span>
+        </div>
+
+        <div class="control-group checkbox-group">
+          <input type="checkbox" id="showKnnCheckbox" checked>
+          <label for="showKnnCheckbox">Display Neighborhood Edges</label>
+        </div>
+
+        <button id="regenerateIsomapBtn" class="btn btn-outline">Regenerate & Recompute</button>
+
+        <hr class="divider">
+
+        <h2 class="panel-title">Manifold Unrolling</h2>
+        
+        <div class="control-group">
+          <label for="morphSliderIsomap">
+            <span>Unrolling Progress</span>
+            <span id="morphIsomapVal" class="val-badge">0%</span>
+          </label>
+          <input type="range" id="morphSliderIsomap" min="0" max="100" step="1" value="0">
+          <span class="control-help">Physically unwrap the 3D spiral into a flat 2D rectangle.</span>
+        </div>
+
+        <div class="btn-group">
+          <button id="playMorphIsomapBtn" class="btn btn-secondary">Animate Unrolling</button>
+          <button id="resetMorphIsomapBtn" class="btn btn-outline">Reset</button>
+        </div>
+      </aside>
+
+      <!-- Main Visual Viewport Container -->
+      <main class="visualizer-container card">
+        <div class="visualizer-header">
+          <div class="viewport-title">
+            <span class="pulse-indicator green"></span>
+            <span id="viewportLabelIsomap">3D Space View</span>
+          </div>
+          <div class="viewport-controls">
+            <button id="resetCameraIsomapBtn" class="btn-icon" title="Reset Camera View">
+              <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+            </button>
+          </div>
+        </div>
+        
+        <div id="canvas3dIsomap" class="canvas-3d"></div>
+
+        <div class="tutorial-overlay">
+          <p><strong>Dijkstra Exercise:</strong> Click any point in the 3D space to select <strong>Point A</strong>, then click another point for <strong>Point B</strong>. Watch the shortest geodesic path crawl along the spiral surface.</p>
+        </div>
+      </main>
+
+      <!-- Right Explanation & Analytics Panel -->
+      <aside class="analytics-panel card">
+        <h2 class="panel-title">Preserving Geodesic Distance</h2>
+        
+        <div class="explanation-box">
+          <p>
+            Standard linear methods (like PCA) use straight-line <strong>Euclidean distance</strong>, which cuts across layers of the spiral.
+          </p>
+          <p>
+            <strong>Isomap</strong> resolves this by finding the <strong>Geodesic distance</strong> (shortest path *along the surface* of the manifold). It does this in three steps:
+          </p>
+          <ul class="explanation-list">
+            <li><strong>Step 1: k-NN Graph</strong>: Connect each point only to its $k$-nearest neighbors.</li>
+            <li><strong>Step 2: Shortest Paths</strong>: Run Dijkstra's algorithm to find distance matrices.</li>
+            <li><strong>Step 3: Classical MDS</strong>: Find the 2D layout that preserves these shortest paths.</li>
+          </ul>
+        </div>
+
+        <hr class="divider">
+
+        <h2 class="panel-title">Path Explorer</h2>
+        
+        <!-- Component Warning -->
+        <div id="isomapWarningCard" class="alert alert-warning hidden">
+          <strong>Disconnected Graph!</strong> The neighbor count $k$ is too low. The graph is split into <span id="componentsCountVal">1</span> separate components. Dijkstra cannot cross disconnected segments!
+        </div>
+
+        <div class="stat-group">
+          <span class="stat-label">Selected Node A:</span>
+          <span id="nodeAValDisplay" class="stat-value font-mono">-</span>
+        </div>
+        <div class="stat-group">
+          <span class="stat-label">Selected Node B:</span>
+          <span id="nodeBValDisplay" class="stat-value font-mono">-</span>
+        </div>
+        
+        <div class="stat-group">
+          <span class="stat-label">Euclidean distance (Direct):</span>
+          <span id="eucDistanceDisplay" class="stat-value font-mono">-</span>
+        </div>
+        <div class="stat-group">
+          <span class="stat-label">Geodesic distance (Path):</span>
+          <span id="geoDistanceDisplay" class="stat-value font-mono">-</span>
+        </div>
+        <div class="stat-group text-primary font-bold">
+          <span class="stat-label">Manifold Ratio (Geo/Euc):</span>
+          <span id="ratioDistanceDisplay" class="stat-value font-mono">-</span>
+        </div>
+
+        <hr class="divider">
+
+        <h2 class="panel-title">MDS Eigenvalues</h2>
+        <div class="stat-group">
+          <span class="stat-label">Dimension 1 (Spiral Length):</span>
+          <span id="mdsEv1Display" class="stat-value font-mono">0.0</span>
+        </div>
+        <div class="stat-group">
+          <span class="stat-label">Dimension 2 (Cylinder Width):</span>
+          <span id="mdsEv2Display" class="stat-value font-mono">0.0</span>
+        </div>
+        
+        <div class="legend-box">
+          <div class="legend-title">Path Explorer Colors:</div>
+          <div class="legend-items">
+            <span class="legend-item"><span class="legend-color pc1-color"></span>Euclidean shortcut (Pink)</span>
+            <span class="legend-item"><span class="legend-color pc2-color" style="background-color: #f59e0b;"></span>Geodesic manifold path (Gold)</span>
+            <span class="legend-item"><span class="legend-color" style="background-color: #6b7280; opacity: 0.5;"></span>k-NN Graph (Gray wires)</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+
+    <!-- ==========================================================================
+         TAB 4: Neural Warping (Supervised Space Warping vs. Self-Supervised Autoencoder)
+         ========================================================================== */ -->
+    <div id="content-nn" class="dashboard-grid tab-content hidden">
+      <!-- Sidebar Control Panel -->
+      <aside class="control-panel card">
+        <h2 class="panel-title">Model Settings</h2>
+        
+        <div class="control-group">
+          <label for="nnModelSelect">Learning Strategy</label>
+          <select id="nnModelSelect" class="form-select">
+            <option value="supervised">Supervised MLP (Warping Space)</option>
+            <option value="unsupervised">Unsupervised MLP (Failure Demo)</option>
+            <option value="autoencoder">Self-Supervised Autoencoder (Bottleneck)</option>
+          </select>
+          <span class="control-help">Select the neural mapping objective function.</span>
+        </div>
+
+        <div class="control-group">
+          <label for="learningRate">
+            <span>Learning Rate (Speed)</span>
+            <span id="lrVal" class="val-badge">0.01</span>
+          </label>
+          <input type="range" id="learningRate" min="0.002" max="0.05" step="0.002" value="0.01">
+        </div>
+
+        <div class="control-group">
+          <label for="hiddenSizeSelect">Hidden Layer Width</label>
+          <select id="hiddenSizeSelect" class="form-select">
+            <option value="16">16 Neurons (Fast)</option>
+            <option value="32" selected>32 Neurons (Default)</option>
+            <option value="64">64 Neurons (Accurate)</option>
+          </select>
+        </div>
+
+        <button id="trainToggleBtn" class="btn btn-secondary">Start Training Loop</button>
+        
+        <div class="btn-group">
+          <button id="resetNnWeightsBtn" class="btn btn-outline">Reset Network Weights</button>
+        </div>
+      </aside>
+
+      <!-- Center Double-Viewport Visualizer Panel -->
+      <main class="visualizer-container card double-viewport">
+        <div class="visualizer-header">
+          <div class="viewport-title">
+            <span class="pulse-indicator blue"></span>
+            <span id="viewportLabelNN">Real-Time Neural Mapping</span>
+          </div>
+        </div>
+        
+        <div class="double-canvas-container">
+          <!-- Left Viewport: 3D Scene / Reconstructed wireframe -->
+          <div class="viewport-half border-right">
+            <div class="half-title">Input Space (3D Swiss Roll)</div>
+            <div id="canvas3dNN" class="canvas-3d"></div>
+          </div>
+          
+          <!-- Right Viewport: 2D Projection / Warping grid -->
+          <div class="viewport-half">
+            <div class="half-title" id="canvas2dNNTitle">Projected Space (2D Target)</div>
+            <div class="canvas-wrapper">
+              <canvas id="canvas2dNN"></canvas>
+            </div>
+          </div>
+        </div>
+        
+        <div class="tutorial-overlay">
+          <p id="nnTutorialText">Click <strong>Start Training Loop</strong>. Watch the network bend the grid (MLP space warping) or learn the 3D surface shape (Autoencoder reconstructed wireframe).</p>
+        </div>
+      </main>
+
+      <!-- Right Explanation & Analytics Panel -->
+      <aside class="analytics-panel card">
+        <h2 class="panel-title" id="nnExplanationTitle">Geometric Space Warping</h2>
+        
+        <!-- Supervised explanation (Default) -->
+        <div id="explanation-supervised" class="explanation-box">
+          <p>
+            Here we train a Multi-Layer Perceptron (MLP) to learn the coordinates mapped by Isomap:
+            $$f: \mathbb{R}^3 \to \mathbb{R}^2$$
+          </p>
+          <p>
+            The network has no notion of "unrolling" itself. It is simply mapping points. 
+            However, to fit the output coordinates, it must stretch, squeeze, and warp the 3D space.
+          </p>
+          <div class="alert alert-info">
+            <strong>Space Warping Grid:</strong> The blue grid on the right represents a regular grid on the Swiss roll surface. As the MLP trains, watch it bend and stretch until it lays flat, showing the physical coordinate warping.
+          </div>
+        </div>
+
+        <!-- Unsupervised explanation -->
+        <div id="explanation-unsupervised" class="explanation-box hidden">
+          <p>
+            Without coordinates from Isomap to serve as target labels $Y$, we have no reference points.
+          </p>
+          <p>
+            If we run standard feedforward propagation without an objective function (loss = 0), the gradients are zero. The network weights do not update, and coordinates remain random.
+          </p>
+          <div class="alert alert-warning">
+            <strong>Unsupervised Failure:</strong> This illustrates that standard unsupervised feedforward networks cannot learn to unroll structures on their own. We need a self-supervised reconstruction objective.
+          </div>
+        </div>
+
+        <!-- Autoencoder explanation -->
+        <div id="explanation-autoencoder" class="explanation-box hidden">
+          <p>
+            To learn without labels, we implement an **Autoencoder**:
+            $$\text{Encoder}: 3\text{D} \to 2\text{D} \quad | \quad \text{Decoder}: 2\text{D} \to 3\text{D}$$
+          </p>
+          <p>
+            The network is trained on a **Self-Supervised** objective: minimize the reconstruction error $\|X - \hat{X}\|^2$ between the input $X$ and decoded reconstruction $\hat{X}$.
+          </p>
+          <p>
+            Since the bottleneck layer has only 2 units, the network is forced to find the most efficient coordinates (the unrolled manifold) to compress the spiral without losing details.
+          </p>
+          <div class="alert alert-info">
+            <strong>3D Wireframe Reconstruction:</strong> The blue mesh overlay in the 3D view shows the Decoder's output. Watch it open up and morph from a crumpled shape to wrapping perfectly around the Swiss Roll.
+          </div>
+        </div>
+
+        <hr class="divider">
+
+        <h2 class="panel-title">Training Metrics</h2>
+
+        <div class="stat-group">
+          <span class="stat-label">Training Epoch:</span>
+          <span id="nnEpochCount" class="stat-value font-mono">0</span>
+        </div>
+
+        <div class="variance-container">
+          <!-- MSE Loss Bar -->
+          <div class="variance-bar-wrapper">
+            <div class="bar-labels">
+              <span>Mean Squared Error (MSE Loss)</span>
+              <span id="nnLossVal" class="font-mono">0.0000</span>
+            </div>
+            <div class="bar-track">
+              <!-- PC1 color acts as red/danger showing high loss -->
+              <div id="nnLossBar" class="bar-fill pc1" style="width: 100%;"></div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="legend-box" id="nnLegendBox">
+          <div class="legend-title">Visual Indicators:</div>
+          <div class="legend-items">
+            <span class="legend-item"><span class="legend-color pc2-color" style="background-color: #1a73e8;"></span>MLP Mapping Grid / Wireframe overlay</span>
+            <span class="legend-item"><span class="legend-color" style="background-color: #6b7280; opacity: 0.5;"></span>Swiss Roll data points</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- ==========================================================================
+         PRESENTATION-MODE / STORY MODE INTERACTIVE VIEW
+         ========================================================================== -->
+    <div id="story-mode-container" class="story-container hidden">
+      <!-- Left Sticky Viewport Container -->
+      <div class="story-visualizer-sticky card">
+        <div class="story-visualizer-header">
+          <span class="pulse-indicator blue"></span>
+          <span id="story-visualizer-title">Loading Chapter...</span>
+        </div>
+        <div id="story-canvas-wrapper" class="story-canvas-wrapper">
+          <!-- The visualizer's canvas will be dynamically inserted here by app.js -->
+        </div>
+      </div>
+
+      <!-- Right Scrollable Narrative Panel -->
+      <div class="story-scroll-pane" id="story-scroll-pane">
+        <!-- Section 1: Intro -->
+        <section id="section-1" class="story-section active" data-chapter="1" data-tab="pca-tool" data-target-state="ellipse">
+          <div class="story-section-badge">Chapter 1</div>
+          <h2>The Curse of Dimensionality</h2>
+          <p>
+            In the era of Big Data, we are flooded with observations that contain hundreds or thousands of features (dimensions). However, high-dimensional spaces are incredibly sparse and difficult to visualize or analyze—a problem known as the <strong>Curse of Dimensionality</strong>.
+          </p>
+          <p>
+            <strong>Dimensionality Reduction</strong> is the mathematical process of compressing this data down to 2D or 3D while keeping as much relevant information as possible.
+          </p>
+          <div class="discussion-card">
+            <h4>💡 Group Discussion</h4>
+            <p>
+              As we add dimensions, data points become extremely sparse and distant. How do we compress this without losing what makes each point unique?
+            </p>
+          </div>
+        </section>
+
+        <!-- Section 2: PCA Tool -->
+        <section id="section-2" class="story-section" data-chapter="1" data-tab="pca-tool" data-target-state="ellipse-interactive">
+          <div class="story-section-badge">Chapter 1</div>
+          <h2>PCA: Variance & Reconstruction</h2>
+          <p>
+            Principal Component Analysis (PCA) is the most popular linear compression tool. It finds a lower-dimensional flat line or plane (subspace) and projects points onto it.
+          </p>
+          <p>
+            To find the best subspace, PCA operates on two equivalent principles:
+          </p>
+          <ol>
+            <li><strong>Maximize Variance</strong>: Keep points as spread out as possible.</li>
+            <li><strong>Minimize Reconstruction Error</strong>: Keep the projection lines as short as possible.</li>
+          </ol>
+          <div class="interactive-instruction">
+            👉 <strong>Scroll to Rotate</strong>: As you scroll down inside this section, notice how the projected spread (variance) is maximized when the dashed error lines are shortest.
+          </div>
+          <div class="discussion-card">
+            <h4>💡 Group Discussion</h4>
+            <p>
+              Why is the axis of maximum spread (variance) mathematically identical to the axis of minimum projection error? How does linear algebra capture information loss?
+            </p>
+          </div>
+        </section>
+
+        <!-- Section 3: PCA C-shape (Linear limits) -->
+        <section id="section-3" class="story-section" data-chapter="1" data-tab="pca-tool" data-target-state="curved-interactive">
+          <div class="story-section-badge">Chapter 1</div>
+          <h2>Linear Limits (When PCA Fails)</h2>
+          <p>
+            What happens when data is curved? Switch the shape to a non-linear C-shape.
+          </p>
+          <p>
+            PCA is a <strong>linear method</strong>—it can only project data onto flat lines or planes. Because of this, it collapses the curved structure, squashing the ends of the curve on top of each other.
+          </p>
+          <div class="interactive-instruction">
+            👉 <strong>Observe Left Viewport</strong>: Scroll to rotate the axis. Notice that regardless of the angle, the curved tips of the C-shape overlap. Linear algebra is fundamentally unable to unroll curves.
+          </div>
+          <div class="discussion-card">
+            <h4>💡 Group Discussion</h4>
+            <p>
+              If all data is represented as vectors, why can't linear equations learn curved concepts? Where does linear algebra reach its limit, and why must we look to topology/differential geometry to understand real-world data?
+            </p>
+          </div>
+        </section>
+
+        <!-- Section 4: What is a Manifold? -->
+        <section id="section-4" class="story-section" data-chapter="2" data-tab="pca-failure" data-target-state="swiss-roll-static">
+          <div class="story-section-badge">Chapter 2</div>
+          <h2>What is a Manifold?</h2>
+          <p>
+            To study non-linear structures, we use **manifolds**. A manifold is a topological space that is curved globally, but looks flat locally.
+          </p>
+          <p>
+            Think of the Earth: it is a 3D sphere, but to a person standing on the ground, it looks like a flat 2D plane. We can navigate it using a 2D map.
+          </p>
+          <div class="widget-container" id="manifold-traverser-widget">
+            <!-- Custom interactive widget goes here -->
+          </div>
+          <div class="discussion-card">
+            <h4>💡 Group Discussion</h4>
+            <p>
+              A local patch of the Swiss Roll looks like a flat 2D sheet, but globally it curves in 3D. How does a machine learn the difference between local relationships and global shortcuts?
+            </p>
+          </div>
+        </section>
+
+        <!-- Section 5: Swiss Roll Embedding -->
+        <section id="section-5" class="story-section" data-chapter="2" data-tab="pca-failure" data-target-state="swiss-roll-morph">
+          <div class="story-section-badge">Chapter 2</div>
+          <h2>The Swiss Roll Embedding</h2>
+          <p>
+            The <strong>Swiss Roll</strong> is a 2D rectangle rolled up in 3D space. It is the classic benchmark for manifold learning.
+          </p>
+          <p>
+            If we use PCA to project the 3D Swiss Roll to 2D, the layers squash on top of each other. The sequential ordering of the points is destroyed.
+          </p>
+          <div class="interactive-instruction">
+            👉 <strong>Scroll to Morph</strong>: Scroll down slowly. The Swiss Roll will physically slide and flatten onto the 2D PCA plane. Notice how the inner and outer spiral layers mix.
+          </div>
+          <div class="discussion-card">
+            <h4>💡 Group Discussion</h4>
+            <p>
+              When PCA flattens the Swiss Roll, it mixes different layers. If we lose the sequence of colors, what does this imply about the machine's ability to 'understand' the underlying sequence of the data?
+            </p>
+          </div>
+        </section>
+
+        <!-- Section 6: Isomap & Distance Geometry -->
+        <section id="section-6" class="story-section" data-chapter="3" data-tab="isomap" data-target-state="isomap-path">
+          <div class="story-section-badge">Chapter 3</div>
+          <h2>Isomap & Geodesic Distances</h2>
+          <p>
+            To unroll the spiral, we need a different kind of distance. Linear methods measure <strong>Euclidean distance</strong> (straight shortcuts). Instead, we need <strong>Geodesic distance</strong> (distance along the surface).
+          </p>
+          <p>
+            <strong>Isomap (Isometric Feature Mapping)</strong> solves this:
+          </p>
+          <ol>
+            <li><strong>k-NN Graph</strong>: Connect points only to their nearest neighbors (local Euclidean distances are accurate).</li>
+            <li><strong>Dijkstra's Algorithm</strong>: Find the shortest path along the graph between all points.</li>
+          </ol>
+          <div class="interactive-instruction">
+            👉 <strong>Dijkstra Crawler</strong>: Scroll down. We highlight the shortest path crawling along the manifold between two distant points. Notice how the Euclidean line (pink) cuts across space, while the Geodesic path (gold) follows the curve.
+          </div>
+          <div class="discussion-card">
+            <h4>💡 Group Discussion</h4>
+            <p>
+              Isomap uses Dijkstra paths to 'unwrap' distances. If we only preserve local relationships, how does global structure emerge? How does this mimic human navigation?
+            </p>
+          </div>
+        </section>
+
+        <!-- Section 7: Multidimensional Scaling (MDS) -->
+        <section id="section-7" class="story-section" data-chapter="3" data-tab="isomap" data-target-state="isomap-morph">
+          <div class="story-section-badge">Chapter 3</div>
+          <h2>Multidimensional Scaling (MDS)</h2>
+          <p>
+            Once we have the Geodesic distance matrix, how do we get 2D coordinates? We use **Classical Multidimensional Scaling (MDS)**.
+          </p>
+          <p>
+            MDS treats distances like springs. It finds a 2D layout where the flat Euclidean distances match the 3D geodesic distances as closely as possible.
+          </p>
+          <div class="interactive-instruction">
+            👉 <strong>Scroll to Unroll</strong>: Scroll down to watch the Swiss Roll physically unroll, flatten, and straighten into a rectangular sheet.
+          </div>
+          <div class="discussion-card">
+            <h4>💡 Group Discussion</h4>
+            <p>
+              MDS acts like a physical spring system, placing points so their flat distances match their geodesic distances. How does this double-centering technique convert a distance matrix back into physical coordinates?
+            </p>
+          </div>
+        </section>
+
+        <!-- Section 8: Genetics Application -->
+        <section id="section-8" class="story-section" data-chapter="4" data-tab="isomap" data-target-state="isomap-unrolled">
+          <div class="story-section-badge">Chapter 4</div>
+          <h2>Applications: Single-Cell Genomics</h2>
+          <p>
+            Manifold learning is a cornerstone of modern biology! In single-cell RNA sequencing, scientists measure the expression of 20,000 genes for thousands of individual cells.
+          </p>
+          <p>
+            Because cells differentiate along continuous pathways (stem cells -> mature cells), their data lies on a complex high-dimensional manifold.
+          </p>
+          <div class="widget-container" id="genetics-plot-widget">
+            <!-- Custom interactive genetics widget goes here -->
+          </div>
+          <div class="discussion-card">
+            <h4>💡 Group Discussion</h4>
+            <p>
+              In single-cell genomics, a cell has 20,000 gene dimensions. Why is visualizing this in 2D not just a cool graph, but a biological necessity for discovering new cell types? How do t-SNE and UMAP help us see genetic manifolds?
+            </p>
+          </div>
+        </section>
+
+        <!-- Section 9: Neural Warping -->
+        <section id="section-9" class="story-section" data-chapter="5" data-tab="nn" data-target-state="nn-supervised">
+          <div class="story-section-badge">Chapter 5</div>
+          <h2>Neural Space Warping</h2>
+          <p>
+            We can also train Multi-Layer Perceptrons (MLPs) to perform dimensionality reduction. 
+          </p>
+          <p>
+            Here, we train a network to map 3D coordinates to the 2D coordinates discovered by Isomap. Watch the 2D grid stretch and warp to align the points.
+          </p>
+          <div class="interactive-instruction">
+            👉 <strong>Watch Space Warp</strong>: Scrolling into this section triggers the network's training loop. Notice how the regular grid on the right bends and folds to match the target.
+          </div>
+          <div class="discussion-card">
+            <h4>💡 Group Discussion</h4>
+            <p>
+              An MLP doesn't 'unroll' anything; it warps 3D space until the Swiss roll lies flat on a 2D targets map. How do neural layers bend space, and what does this imply about the nature of neural representation?
+            </p>
+          </div>
+        </section>
+
+        <!-- Section 10: Autoencoders -->
+        <section id="section-10" class="story-section" data-chapter="5" data-tab="nn" data-target-state="nn-autoencoder">
+          <div class="story-section-badge">Chapter 5</div>
+          <h2>Autoencoders & Bottlenecks</h2>
+          <p>
+            What if we have no labels? We use an **Autoencoder**—a self-supervised network trained to reconstruct its own input.
+          </p>
+          <p>
+            By squeezing the coordinates through a 2D bottleneck, the network is forced to learn the low-dimensional manifold coordinates representing the surface.
+          </p>
+          <div class="interactive-instruction">
+            👉 <strong>Watch Autoencoder Train</strong>: Scroll into this section. The decoder's 3D grid reconstruction (left blue mesh) morphs to wrap around the Swiss Roll, while the bottleneck representation (right) unrolls without any targets.
+          </div>
+          <div class="discussion-card">
+            <h4>💡 Group Discussion</h4>
+            <p>
+              Why does an unsupervised MLP collapse to a single point, while a self-supervised Autoencoder successfully unrolls the manifold? How does a bottleneck layer ($Z \in \mathbb{R}^2$) force the neural network to discover physical laws on its own?
+            </p>
+          </div>
+        </section>
+        
+        <!-- Add spacer at bottom to allow scrolling past last slide -->
+        <div class="story-scroll-spacer"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Main scripts -->
+  <script src="swissroll.js"></script>
+  <script src="visualization.js"></script>
+  <script src="widgets.js"></script>
+  <script src="story.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

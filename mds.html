@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interactive Guide to Multidimensional Scaling (MDS)</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- CDNs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  
+  <!-- MathJax Config -->
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" id="MathJax-script" async></script>
+
+  <style>
+    :root {
+      /* Theme independent colors */
+      --color-matrix: #c084fc; /* Purple */
+      --color-distance: #2dd4bf; /* Teal */
+      --color-eigenvalue: #fbbf24; /* Amber */
+      --color-formula: #fb7185; /* Coral */
+      --color-accent: #3b82f6; /* Blue */
+
+      /* Theme-dependent colors (Default Dark) */
+      --bg-main: #050811;
+      --bg-card: #0c111e;
+      --border-color: #1e2638;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --bg-canvas: #03050a;
+      --bg-math-card: #080c15;
+      --bg-table-header: #090e1a;
+      --card-shadow: rgba(0, 0, 0, 0.6);
+      --code-bg: #050811;
+    }
+
+    body.light-theme {
+      /* Light Theme Colors matching main site */
+      --bg-main: #f8f9fa;
+      --bg-card: #ffffff;
+      --border-color: #e2e8f0;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --bg-canvas: #f1f5f9;
+      --bg-math-card: #ffffff;
+      --bg-table-header: #f1f5f9;
+      --card-shadow: rgba(0, 0, 0, 0.05);
+      --code-bg: #f1f5f9;
+
+      /* Darker versions of colors for better contrast in light mode */
+      --color-matrix: #7c3aed;
+      --color-distance: #0d9488;
+      --color-eigenvalue: #b45309;
+      --color-formula: #e11d48;
+      --color-accent: #1a73e8;
+    }
+
+    .theme-toggle-btn {
+      position: fixed;
+      top: 1.5rem;
+      right: 1.5rem;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 12px var(--card-shadow);
+      z-index: 1000;
+      transition: all 0.2s ease;
+    }
+
+    .theme-toggle-btn:hover {
+      transform: scale(1.05);
+      background-color: var(--border-color);
+    }
+
+    .theme-icon {
+      width: 20px;
+      height: 20px;
+    }
+
+    body.light-theme .hero {
+      background: radial-gradient(circle at top, #e2e8f0 0%, #f8f9fa 80%);
+    }
+
+    body.light-theme .hero h1 {
+      background: linear-gradient(135deg, #0f172a 40%, #475569 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    body.light-theme .narrative p,
+    body.light-theme .narrative ul,
+    body.light-theme .narrative ol {
+      color: #334155;
+    }
+
+    body.light-theme .discussion {
+      background-color: rgba(225, 29, 72, 0.02);
+    }
+
+    /* SVG axes dynamic color overrides */
+    svg .domain, svg .tick line {
+      stroke: var(--border-color) !important;
+    }
+    svg .tick text {
+      fill: var(--text-muted) !important;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      line-height: 1.75;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, h4 {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .hero {
+      min-height: 70vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 3rem 1.5rem;
+      border-bottom: 1px solid var(--border-color);
+      background: radial-gradient(circle at top, #0f172a 0%, #050811 80%);
+    }
+
+    .hero h1 {
+      font-size: 3.5rem;
+      line-height: 1.1;
+      margin-bottom: 1.25rem;
+      background: linear-gradient(135deg, #f8fafc 40%, #64748b 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero p {
+      font-size: 1.25rem;
+      color: var(--text-muted);
+      max-width: 750px;
+      margin-bottom: 2rem;
+    }
+
+    .container {
+      max-width: 1150px;
+      margin: 0 auto;
+      padding: 5rem 1.5rem;
+    }
+
+    .section-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 4.5rem;
+      margin-bottom: 9rem;
+      align-items: start;
+    }
+
+    @media (max-width: 968px) {
+      .section-grid {
+        grid-template-columns: 1fr;
+        gap: 2.5rem;
+      }
+    }
+
+    .narrative h2 {
+      font-size: 2.1rem;
+      margin-bottom: 1.5rem;
+      color: var(--text-main);
+      border-bottom: 1px solid #1e293b;
+      padding-bottom: 0.5rem;
+    }
+
+    .narrative p {
+      margin-bottom: 1.5rem;
+      color: #cbd5e1;
+      font-size: 1.05rem;
+      text-align: justify;
+    }
+
+    .narrative ul, .narrative ol {
+      margin-left: 1.5rem;
+      margin-bottom: 1.5rem;
+      color: #cbd5e1;
+    }
+
+    .narrative li {
+      margin-bottom: 0.5rem;
+    }
+
+    .interactive-panel {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 2.25rem;
+      position: sticky;
+      top: 3rem;
+      box-shadow: 0 12px 35px var(--card-shadow);
+    }
+
+    .label-tip {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .label-tip::before {
+      content: '';
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      background-color: var(--color-accent);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--color-accent);
+    }
+
+    .c-matrix { color: var(--color-matrix); }
+    .c-distance { color: var(--color-distance); }
+    .c-eigen { color: var(--color-eigenvalue); }
+    .c-formula { color: var(--color-formula); }
+
+    .canvas-container {
+      width: 100%;
+      height: 380px;
+      background-color: var(--bg-canvas);
+      border-radius: 10px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+    }
+
+    .math-card {
+      background-color: var(--bg-math-card);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin: 1.5rem 0;
+      font-size: 0.95rem;
+    }
+
+    .math-card h4 {
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.8rem;
+      color: var(--text-main);
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 0.25rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      margin-top: 1.25rem;
+    }
+
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .slider-group label {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .slider-group input {
+      width: 100%;
+      height: 5px;
+      accent-color: var(--color-accent);
+      background-color: var(--border-color);
+      outline: none;
+      border-radius: 3px;
+    }
+
+    .matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: 'Fira Code', monospace;
+      font-size: 0.82rem;
+      margin-top: 1rem;
+    }
+
+    .matrix-table th, .matrix-table td {
+      border: 1px solid var(--border-color);
+      padding: 0.55rem;
+      text-align: center;
+      transition: all 0.3s ease;
+    }
+
+    .matrix-table th {
+      background-color: var(--bg-table-header);
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .matrix-table td.highlighted {
+      background-color: rgba(168, 85, 247, 0.12);
+      border-color: var(--color-matrix);
+      color: var(--color-matrix);
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 0.75rem;
+      margin-top: 1.5rem;
+    }
+
+    .btn {
+      background-color: var(--color-accent);
+      color: white;
+      border: none;
+      padding: 0.65rem 1.4rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      transition: all 0.2s ease;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .btn:hover {
+      background-color: #2563eb;
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background-color: transparent;
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+    }
+
+    .btn-secondary:hover {
+      background-color: rgba(255, 255, 255, 0.05);
+      border-color: #334155;
+    }
+
+    .discussion {
+      border-left: 4px solid var(--color-formula);
+      background-color: rgba(251, 113, 133, 0.03);
+      padding: 1.25rem 1.5rem;
+      margin: 2rem 0;
+      border-radius: 0 8px 8px 0;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    .discussion h4 {
+      color: var(--color-formula);
+      margin-bottom: 0.5rem;
+      font-size: 0.95rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .discussion p {
+      font-size: 0.95rem;
+      line-height: 1.5;
+      font-style: italic;
+      color: #e2e8f0;
+      margin-bottom: 0;
+    }
+
+    .tooltip {
+      position: absolute;
+      background-color: rgba(5, 8, 17, 0.95);
+      border: 1px solid var(--border-color);
+      padding: 0.6rem;
+      border-radius: 6px;
+      pointer-events: none;
+      font-size: 0.75rem;
+      font-family: 'Fira Code', monospace;
+      color: var(--text-main);
+      box-shadow: 0 8px 16px rgba(0,0,0,0.4);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Theme Toggle Floating Button -->
+  <button id="theme-toggle-btn" class="theme-toggle-btn" title="Toggle Light/Dark Mode">
+    <svg id="theme-icon-sun" class="theme-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+    <svg id="theme-icon-moon" class="theme-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+  </button>
+
+  <!-- Hero Section -->
+  <div class="hero">
+    <div class="container">
+      <h1>Multidimensional Scaling (MDS)</h1>
+      <p>A rigorous and visual guide to distance geometry, eigenvalue decomposition, and coordinates recovery, anchored to the Swiss Roll manifold problem.</p>
+    </div>
+  </div>
+
+  <div class="container">
+
+    <!-- Section 1 -->
+    <div class="section-grid" id="section-1">
+      <div class="narrative">
+        <h2>1. The Problem — Why Euclidean Distance Fails</h2>
+        <p>
+          In machine learning, high-dimensional datasets are frequently assumed to lie on low-dimensional curved structures embedded within high-dimensional space. This assumption is known as the **Manifold Hypothesis**.
+        </p>
+        <p>
+          The classic test case is the **Swiss Roll**: a 2D rectangular grid curved and rolled into a spiral in 3D. 
+        </p>
+        <p>
+          If we measure the distance between points using straight-line <span class="c-distance">Euclidean distance</span>, we fail to capture this manifold structure. Two points lying on adjacent loops of the spiral are physically very close in 3D, but traveling along the curved surface requires walking the entire length of the spiral.
+        </p>
+        <p>
+          Standard Euclidean distance cuts directly *through* the empty space of the roll. To capture the true geometry of the surface, we must calculate the shortest path along the manifold, known as the **Geodesic distance**.
+        </p>
+        <div class="discussion">
+          <h4>💡 Discussion Prompt</h4>
+          <p>If we want to unroll this shape to visualize it, how can we preserve the actual surface structure when our inputs only give us 3D coordinates?</p>
+        </div>
+      </div>
+      <div class="interactive-panel">
+        <div class="label-tip">Interactive: Drag to rotate | Click two points to compute distances</div>
+        <div class="canvas-container" id="swissroll-3d-canvas"></div>
+        <div style="margin-top: 1.25rem; font-family: 'Fira Code', monospace; font-size: 0.88rem; display: flex; flex-direction: column; gap: 0.4rem;">
+          <div>Point A to Point B Distance:</div>
+          <div>• Euclidean Shortcut: <span id="dist-euc" class="c-formula" style="font-weight: bold;">-</span></div>
+          <div>• Geodesic Path: <span id="dist-geo" class="c-distance" style="font-weight: bold;">-</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 2 -->
+    <div class="section-grid" id="section-2">
+      <div class="narrative">
+        <h2>2. What is MDS? — The Core Question</h2>
+        <p>
+          Suppose we have computed the geodesic distances between all pairs of points on the Swiss Roll. We no longer have their 3D coordinates—we only have an $N \times N$ table (matrix) of pairwise distances $\Delta$, where $\Delta_{ij}$ is the geodesic distance between point $i$ and point $j$.
+        </p>
+        <p>
+          **Multidimensional Scaling (MDS)** asks the inverse question:
+        </p>
+        <p style="text-align: center; font-weight: bold; color: var(--color-accent); font-size: 1.15rem; margin: 2rem 0; line-height: 1.4;">
+          "Can we find a set of coordinates in a lower-dimensional space (like 2D) whose pairwise Euclidean distances closely match our given distance table?"
+        </p>
+        <p>
+          Mathematically, given an $N \times N$ matrix of target distances $\Delta$, we want to find coordinates $\mathbf{y}_1, \dots, \mathbf{y}_N \in \mathbb{R}^d$ such that:
+          $$\|\mathbf{y}_i - \mathbf{y}_j\| \approx \Delta_{ij}$$
+          for all $i, j$. MDS reconstructs the coordinates solely from distance relationships.
+        </p>
+      </div>
+      <div class="interactive-panel">
+        <div class="label-tip">Interactive: Target Distance Table vs. Coordinate Reconstruction</div>
+        <div style="display: grid; grid-template-columns: 1fr 1.2fr; gap: 1.5rem; align-items: center;">
+          <div>
+            <table class="matrix-table" id="mds-dist-table">
+              <!-- Matrix populated by JS -->
+            </table>
+          </div>
+          <div>
+            <div class="canvas-container" id="mds-2d-canvas" style="height: 250px;"></div>
+          </div>
+        </div>
+        <div class="btn-group">
+          <button class="btn" id="btn-animate-mds">Arrange Points</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 3 -->
+    <div class="section-grid" id="section-3">
+      <div class="narrative">
+        <h2>3. The Key Insight — Distances and Inner Products</h2>
+        <p>
+          Working directly with Euclidean distance formulas is non-linear and computationally challenging. The genius of MDS is to transform the problem of matching distances into the problem of matching **inner products**.
+        </p>
+        <p>
+          Let's expand the squared distance between two coordinates $\mathbf{y}_i$ and $\mathbf{y}_j$:
+          $$d_{ij}^2 = \|\mathbf{y}_i - \mathbf{y}_j\|^2 = (\mathbf{y}_i - \mathbf{y}_j)^T(\mathbf{y}_i - \mathbf{y}_j)$$
+          $$d_{ij}^2 = \mathbf{y}_i^T\mathbf{y}_i - 2\mathbf{y}_i^T\mathbf{y}_j + \mathbf{y}_j^T\mathbf{y}_j$$
+        </p>
+        <p>
+          If we define the inner product matrix $B$ (also known as the Gram matrix) as $b_{ij} = \mathbf{y}_i^T\mathbf{y}_j$, the equation becomes:
+          $$d_{ij}^2 = b_{ii} - 2b_{ij} + b_{jj}$$
+        </p>
+        <p>
+          This equation has a critical ambiguity: we only know $d_{ij}^2$, meaning there are infinite translation combinations of coordinates that produce the same distances. To resolve this, we impose the **centering constraint**: we shift our coordinate system so that the centroid of the points lies exactly at the origin:
+          $$\sum_{i=1}^N \mathbf{y}_i = \mathbf{0}$$
+        </p>
+        <p>
+          Under this constraint, the rows and columns of $B$ sum to zero, allowing us to uniquely recover the inner products from the distances.
+        </p>
+      </div>
+      <div class="interactive-panel">
+        <div class="label-tip">Interactive: Shift Origin | Watch Matrix B vs Matrix D</div>
+        <div class="canvas-container" id="centering-canvas" style="height: 220px;"></div>
+        <div class="controls">
+          <div class="slider-group">
+            <label>Origin Shift X: <span id="shift-x-val" style="font-weight:600;">0.0</span></label>
+            <input type="range" id="slider-shift-x" min="-4" max="4" step="0.1" value="0">
+          </div>
+          <div class="slider-group">
+            <label>Origin Shift Y: <span id="shift-y-val" style="font-weight:600;">0.0</span></label>
+            <input type="range" id="slider-shift-y" min="-4" max="4" step="0.1" value="0">
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1.25rem; font-family: 'Fira Code', monospace; font-size: 0.72rem;">
+          <div>
+            <div style="font-weight: bold; color: var(--color-distance); margin-bottom: 0.4rem;">Pairwise Distances (Matrix D)</div>
+            <pre id="matrix-d-readout" style="background: var(--code-bg); padding:0.5rem; border-radius:6px; border:1px solid var(--border-color);"></pre>
+          </div>
+          <div>
+            <div style="font-weight: bold; color: var(--color-matrix); margin-bottom: 0.4rem;">Inner Products (Matrix B)</div>
+            <pre id="matrix-b-readout" style="background: var(--code-bg); padding:0.5rem; border-radius:6px; border:1px solid var(--border-color);"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 4 -->
+    <div class="section-grid" id="section-4">
+      <div class="narrative">
+        <h2>4. Double Centering</h2>
+        <p>
+          By averaging the equation $d_{ij}^2 = b_{ii} - 2b_{ij} + b_{jj}$ over rows, columns, and the entire matrix, we can derive the exact relation to compute $b_{ij}$ from $d_{ij}^2$:
+          $$b_{ij} = -\frac{1}{2}\left(d_{ij}^2 - \frac{1}{N}\sum_{k=1}^N d_{ik}^2 - \frac{1}{N}\sum_{k=1}^N d_{kj}^2 + \frac{1}{N^2}\sum_{k=1}^N\sum_{l=1}^N d_{kl}^2\right)$$
+        </p>
+        <p>
+          This is called **Double Centering**. Let's define:
+          - Row mean of squared distances: $d_{i\cdot}^2 = \frac{1}{N}\sum_{k=1}^N d_{ik}^2$
+          - Column mean of squared distances: $d_{\cdot j}^2 = \frac{1}{N}\sum_{k=1}^N d_{kj}^2$
+          - Grand mean of squared distances: $d_{\cdot\cdot}^2 = \frac{1}{N^2}\sum_{k=1}^N\sum_{l=1}^N d_{kl}^2$
+        </p>
+        <p>
+          Then we can write the entry-wise formula as:
+          $$b_{ij} = -\frac{1}{2}(d_{ij}^2 - d_{i\cdot}^2 - d_{\cdot j}^2 + d_{\cdot\cdot}^2)$$
+        </p>
+        <p>
+          In matrix notation, this is elegantly expressed using the centering matrix $H = I - \frac{1}{N}\mathbf{1}\mathbf{1}^T$:
+          $$B = -\frac{1}{2} H D^2 H$$
+        </p>
+        
+        <div class="math-card">
+          <h4>📝 Worked Example</h4>
+          <p>
+            Consider 3 points with pairwise distances: $d_{12}=5, d_{23}=5, d_{13}=6$.
+            The squared distance matrix is:
+            $$D^2 = \begin{pmatrix} 0 & 25 & 36 \\ 25 & 0 & 25 \\ 36 & 25 & 0 \end{pmatrix}$$
+            Let's compute the double-centered matrix $B$:
+            - Row means: $d_{1\cdot}^2 = 20.33, d_{2\cdot}^2 = 16.67, d_{3\cdot}^2 = 20.33$
+            - Grand mean: $d_{\cdot\cdot}^2 = 19.11$
+            Using the formula:
+            - $b_{11} = -0.5 \times (0 - 20.33 - 20.33 + 19.11) = 10.78$
+            - $b_{12} = -0.5 \times (25 - 20.33 - 16.67 + 19.11) = -3.56$
+            The resulting Gram matrix is:
+            $$B = \begin{pmatrix} 10.78 & -3.56 & -7.22 \\ -3.56 & 7.11 & -3.56 \\ -7.22 & -3.56 & 10.78 \end{pmatrix}$$
+          </p>
+        </div>
+      </div>
+      <div class="interactive-panel">
+        <div class="label-tip">Interactive: Step-by-step double centering calculations</div>
+        <div id="double-centering-title" style="font-weight: bold; font-size: 1rem; margin-bottom: 0.5rem; color: var(--color-matrix);">Matrix D² (Squared Distances)</div>
+        <table class="matrix-table" id="double-centering-table">
+          <!-- Populated by JS -->
+        </table>
+        <div class="btn-group">
+          <button class="btn" id="btn-centering-step">Next Step</button>
+          <button class="btn btn-secondary" id="btn-centering-reset">Reset</button>
+        </div>
+        <div id="centering-explanation" style="margin-top: 1.25rem; font-size: 0.9rem; color: var(--text-muted); min-height: 60px;">
+          Start with the raw squared distance matrix $D^2$. Click "Next Step" to observe how double centering transforms distances to inner products.
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 5 -->
+    <div class="section-grid" id="section-5">
+      <div class="narrative">
+        <h2>5. From B to Coordinates — Eigendecomposition</h2>
+        <p>
+          Once we have computed the double-centered Gram matrix $B$, we want to recover the coordinates $Y \in \mathbb{R}^{N \times d}$.
+        </p>
+        <p>
+          Since $B$ is symmetric and positive semi-definite (assuming Euclidean target distances), we can diagonalize it using **spectral decomposition**:
+          $$B = V \Lambda V^T$$
+          where $V = [\mathbf{v}_1, \dots, \mathbf{v}_N]$ is the matrix of orthogonal eigenvectors, and $\Lambda = \text{diag}(\lambda_1, \dots, \lambda_N)$ are the sorted eigenvalues.
+        </p>
+        <p>
+          Because $B = Y Y^T$, we can write:
+          $$Y Y^T = V \Lambda V^T = (V \Lambda^{1/2})(V \Lambda^{1/2})^T$$
+        </p>
+        <p>
+          This gives us the coordinates:
+          $$Y = V \Lambda^{1/2}$$
+        </p>
+        <p>
+          To project the data onto $d$ dimensions, we simply truncate this reconstruction to the top $d$ largest eigenvalues and their corresponding eigenvectors:
+          $$Y_d = V_d \Lambda_d^{1/2}$$
+        </p>
+        <p>
+          The **Scree Plot** shows the magnitude of eigenvalues. The "elbow" or drop-off in this plot reveals the intrinsic dimensionality of the dataset. For the Swiss Roll, we expect exactly 2 large eigenvalues.
+        </p>
+      </div>
+      <div class="interactive-panel">
+        <div class="label-tip">Interactive: Click an eigenvalue to project coordinates</div>
+        <div class="canvas-container" id="scree-plot-canvas" style="height: 200px;"></div>
+        <div style="margin-top: 1.5rem; font-size: 0.9rem;">
+          Selected Eigenvalue: <span id="selected-ev-label" class="c-eigen" style="font-weight: bold;">Dimension 1 & 2</span>
+          <div class="canvas-container" id="projection-preview-canvas" style="height: 150px; margin-top: 0.75rem;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 6 -->
+    <div class="section-grid" id="section-6">
+      <div class="narrative">
+        <h2>6. Full ISOMAP Pipeline</h2>
+        <p>
+          Now we can combine all the pieces to see how the complete **ISOMAP** algorithm operates on our Swiss Roll:
+        </p>
+        <p>
+          1. **Local Geometry**: Build a $k$-NN graph to capture local surface relationships.
+        </p>
+        <p>
+          2. **Graph Propagation**: Compute all-pairs shortest paths using Dijkstra to find geodesic surface distances.
+        </p>
+        <p>
+          3. **Coordinate Fitting**: Apply MDS on this geodesic distance matrix to find coordinates that preserve these path lengths in a flat 2D layout.
+        </p>
+        <div class="btn-group" style="margin-top: 2rem;">
+          <button class="btn" id="btn-unroll-play" style="padding: 0.8rem 2.25rem; font-size: 1.05rem;">Animate Unrolling</button>
+        </div>
+      </div>
+      <div class="interactive-panel">
+        <div class="label-tip">Interactive: Click play to animate full unrolling</div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem;">
+          <div>
+            <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.4rem; text-transform: uppercase;">3D Swiss Roll</div>
+            <div class="canvas-container" id="isomap-3d-canvas" style="height: 280px;"></div>
+          </div>
+          <div>
+            <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.4rem; text-transform: uppercase;">2D Unrolled (MDS)</div>
+            <div class="canvas-container" id="isomap-2d-canvas" style="height: 280px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 7 -->
+    <div class="section-grid" id="section-7">
+      <div class="narrative">
+        <h2>7. What Could Go Wrong</h2>
+        <p>
+          Manifold learning using ISOMAP and MDS is powerful, but it relies on key assumptions.
+        </p>
+        <p>
+          **Short-circuit Edges**: If $k$ is chosen too large, neighborhood edges will connect across the layers of the roll, bypassing the spiral surface. Dijkstra's paths will take these shortcuts, causing the MDS projection to fold and tear.
+        </p>
+        <p>
+          **Disconnected Graph**: If $k$ is too small, the graph will split into multiple disconnected components. The geodesic distance between points in separate components becomes infinite, breaking MDS.
+        </p>
+        <p>
+          **Negative Eigenvalues**: In theory, the Gram matrix $B$ is positive semi-definite. However, because geodesic distances on a curved surface do not perfectly satisfy Euclidean properties, some eigenvalues of $B$ can be negative. We discard them, but they represent information loss.
+        </p>
+      </div>
+      <div class="interactive-panel">
+        <div class="label-tip">Interactive: Explore failures by changing k</div>
+        <div class="controls">
+          <div class="slider-group">
+            <label>Neighborhood Size (k): <span id="k-val" style="font-weight: bold; color: var(--color-accent);">8</span></label>
+            <input type="range" id="slider-k" min="3" max="25" step="1" value="8">
+          </div>
+        </div>
+        <div style="margin-top: 1.5rem; border-top: 1px solid var(--border-color); padding-top: 1.25rem;">
+          <div id="failure-explanation" style="font-size: 0.92rem; line-height: 1.6; min-height: 80px;">
+            <div style="color: #2dd4bf; font-weight: bold; margin-bottom: 0.5rem;">✨ Stable Geometry (k = 8)</div>
+            This size successfully captures local coordinate structures without creating shortcuts across adjacent roll boundaries. The unrolled manifold preserves linear distances along the surface sheet.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary Insight Section -->
+    <div style="border-top: 1px solid var(--border-color); padding-top: 4rem; margin-top: 4rem; margin-bottom: 2rem;">
+      <div class="discussion" style="border-left-color: var(--color-accent); background-color: rgba(59, 130, 246, 0.02); max-width: 850px; margin: 0 auto; box-shadow: 0 8px 30px var(--card-shadow);">
+        <h4 style="color: var(--color-accent); font-size: 1.1rem; font-weight: bold; margin-bottom: 0.75rem; text-transform: none; letter-spacing: normal;">🔑 Core Mathematical Insight</h4>
+        <p style="font-size: 1.05rem; line-height: 1.7; font-style: normal; color: var(--text-main); margin-bottom: 0.5rem;">
+          • <strong>Distances</strong> describe geometry relative to pairs of points.<br>
+          • <strong>Gram matrices</strong> describe geometry relative to an origin.<br>
+          • <strong>Double-centering</strong> performs the conversion:
+        </p>
+        <div style="text-align: center; font-family: 'Fira Code', monospace; font-weight: bold; font-size: 1.25rem; color: var(--color-matrix); margin: 1.25rem 0;">
+          pairwise geometry &rarr; origin-based geometry
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // Global Data Generation Helper
+    const nPoints = 200;
+    const tMin = 1.5 * Math.PI;
+    const tMax = 4.5 * Math.PI;
+    const depthMax = 8;
+    
+    // Deterministic random
+    let seed = 42;
+    function random() {
+      let x = Math.sin(seed++) * 10000;
+      return x - Math.floor(x);
+    }
+
+    const swissRollPoints = [];
+    for (let i = 0; i < nPoints; i++) {
+      const t = tMin + (tMax - tMin) * (i / (nPoints - 1));
+      const y = depthMax * (random() - 0.5);
+      const x = t * Math.cos(t);
+      const z = t * Math.sin(t);
+      const colorVal = (t - tMin) / (tMax - tMin);
+      swissRollPoints.push({ id: i, x, y, z, t, colorVal });
+    }
+
+    // ==========================================
+    // SECTION 1: THREE.JS SWISS ROLL
+    // ==========================================
+    const s1Container = document.getElementById('swissroll-3d-canvas');
+    const s1Scene = new THREE.Scene();
+    s1Scene.background = new THREE.Color(0x03050a);
+    
+    const s1Camera = new THREE.PerspectiveCamera(45, s1Container.clientWidth / s1Container.clientHeight, 0.1, 1000);
+    s1Camera.position.set(20, 15, 20);
+
+    let s1Renderer, s1Controls;
+    let webglSupported = true;
+    try {
+      s1Renderer = new THREE.WebGLRenderer({ antialias: true });
+      s1Renderer.setSize(s1Container.clientWidth, s1Container.clientHeight);
+      s1Container.appendChild(s1Renderer.domElement);
+      s1Controls = new THREE.OrbitControls(s1Camera, s1Renderer.domElement);
+      s1Controls.enableDamping = true;
+    } catch (e) {
+      console.error("WebGL failed to initialize in Section 1:", e);
+      webglSupported = false;
+      s1Container.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--color-formula);font-size:0.9rem;padding:2rem;text-align:center;">WebGL Context Creation Failed. Enable hardware acceleration in browser settings to view 3D simulations.</div>`;
+    }
+
+    // Lights
+    s1Scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    dirLight.position.set(10, 20, 10);
+    s1Scene.add(dirLight);
+
+    // Render Points
+    const geom = new THREE.BufferGeometry();
+    const pos = [];
+    const colors = [];
+    const colorTool = new THREE.Color();
+
+    swissRollPoints.forEach(p => {
+      pos.push(p.x, p.y, p.z);
+      colorTool.setHSL(p.colorVal * 0.7, 0.8, 0.5);
+      colors.push(colorTool.r, colorTool.g, colorTool.b);
+    });
+
+    geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geom.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    
+    const mat = new THREE.PointsMaterial({ size: 0.6, vertexColors: true });
+    const pointsMesh = new THREE.Points(geom, mat);
+    s1Scene.add(pointsMesh);
+
+    // Dijkstra variables
+    let selectedNodes = [];
+    let lineLines = [];
+
+    // Selection Spheres for Visual Feedback
+    const sphereGeom = new THREE.SphereGeometry(0.35, 16, 16);
+    const sphereMat1 = new THREE.MeshBasicMaterial({ color: 0xfb7185 }); // Coral
+    const sphereMat2 = new THREE.MeshBasicMaterial({ color: 0x2dd4bf }); // Teal
+    const s1Sphere1 = new THREE.Mesh(sphereGeom, sphereMat1);
+    const s1Sphere2 = new THREE.Mesh(sphereGeom, sphereMat2);
+    s1Sphere1.visible = false;
+    s1Sphere2.visible = false;
+    s1Scene.add(s1Sphere1);
+    s1Scene.add(s1Sphere2);
+
+    // Raycasting
+    const raycaster = new THREE.Raycaster();
+    raycaster.params.Points.threshold = 0.5;
+    const mouse = new THREE.Vector2();
+
+    s1Container.addEventListener('click', (e) => {
+      const rect = s1Renderer.domElement.getBoundingClientRect();
+      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(mouse, s1Camera);
+      const intersects = raycaster.intersectObject(pointsMesh);
+
+      if (intersects.length > 0) {
+        const idx = intersects[0].index;
+        handleNodeSelection(idx);
+      }
+    });
+
+    function handleNodeSelection(idx) {
+      if (selectedNodes.length >= 2) {
+        selectedNodes = [idx];
+      } else {
+        selectedNodes.push(idx);
+      }
+      drawPaths();
+    }
+
+    function drawPaths() {
+      if (!webglSupported) return;
+
+      // Hide selection spheres by default
+      s1Sphere1.visible = false;
+      s1Sphere2.visible = false;
+
+      // Clear old path meshes
+      lineLines.forEach(l => s1Scene.remove(l));
+      lineLines = [];
+
+      if (selectedNodes.length === 0) return;
+
+      // Position and show first node
+      const p1 = swissRollPoints[selectedNodes[0]];
+      s1Sphere1.position.set(p1.x, p1.y, p1.z);
+      s1Sphere1.visible = true;
+
+      if (selectedNodes.length < 2) {
+        document.getElementById('dist-euc').textContent = '-';
+        document.getElementById('dist-geo').textContent = '-';
+        return;
+      }
+
+      // Position and show second node
+      const p2 = swissRollPoints[selectedNodes[1]];
+      s1Sphere2.position.set(p2.x, p2.y, p2.z);
+      s1Sphere2.visible = true;
+
+      const n1 = selectedNodes[0];
+      const n2 = selectedNodes[1];
+
+      // 1. Straight Line (Euclidean)
+      const eucGeom = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(p1.x, p1.y, p1.z),
+        new THREE.Vector3(p2.x, p2.y, p2.z)
+      ]);
+      const eucMat = new THREE.LineDashedMaterial({ color: 0xf43f5e, dashSize: 0.5, gapSize: 0.25 });
+      const eucLine = new THREE.Line(eucGeom, eucMat);
+      eucLine.computeLineDistances();
+      s1Scene.add(eucLine);
+      lineLines.push(eucLine);
+
+      // 2. Geodesic Path (Dijkstra on KNN)
+      const adj = computeKNN(swissRollPoints, 8);
+      const pathData = runDijkstra(n1, adj, nPoints);
+      
+      const geoPoints = [];
+      let curr = n2;
+      while (curr !== -1) {
+        const pt = swissRollPoints[curr];
+        geoPoints.push(new THREE.Vector3(pt.x, pt.y, pt.z));
+        curr = pathData.parent[curr];
+      }
+
+      if (pathData.dist[n2] !== Infinity) {
+        const geoGeom = new THREE.BufferGeometry().setFromPoints(geoPoints);
+        const geoMat = new THREE.LineBasicMaterial({ color: 0x2dd4bf, linewidth: 3 });
+        const geoLine = new THREE.Line(geoGeom, geoMat);
+        s1Scene.add(geoLine);
+        lineLines.push(geoLine);
+
+        // Update stats
+        const eucDist = Math.sqrt((p1.x-p2.x)**2 + (p1.y-p2.y)**2 + (p1.z-p2.z)**2);
+        document.getElementById('dist-euc').textContent = eucDist.toFixed(2);
+        document.getElementById('dist-geo').textContent = pathData.dist[n2].toFixed(2);
+      } else {
+        document.getElementById('dist-euc').textContent = 'Failed';
+        document.getElementById('dist-geo').textContent = 'Disconnected';
+      }
+    }
+
+    function animateS1() {
+      requestAnimationFrame(animateS1);
+      if (s1Controls) s1Controls.update();
+      if (s1Renderer) s1Renderer.render(s1Scene, s1Camera);
+    }
+    if (webglSupported) animateS1();
+
+
+    // ==========================================
+    // SECTION 2: MDS INTUITION (5 POINTS)
+    // ==========================================
+    const s2Points = [
+      { name: 'A', x: 0, y: 0 },
+      { name: 'B', x: 3, y: 0 },
+      { name: 'C', x: 3, y: 4 },
+      { name: 'D', x: 0, y: 4 },
+      { name: 'E', x: 1.5, y: 2 }
+    ];
+
+    // Compute distance table
+    const tableEl = document.getElementById('mds-dist-table');
+    let tableHtml = `<tr><th>D</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>`;
+    s2Points.forEach((p1, i) => {
+      tableHtml += `<tr><th>${p1.name}</th>`;
+      s2Points.forEach((p2, j) => {
+        const d = Math.sqrt((p1.x-p2.x)**2 + (p1.y-p2.y)**2).toFixed(1);
+        tableHtml += `<td class="${i === j ? 'text-muted' : ''}">${d}</td>`;
+      });
+      tableHtml += `</tr>`;
+    });
+    tableEl.innerHTML = tableHtml;
+
+    // D3 Canvas
+    const s2Svg = d3.select('#mds-2d-canvas')
+      .append('svg')
+      .attr('width', '100%')
+      .attr('height', '100%')
+      .attr('viewBox', '0 0 300 250');
+
+    const s2Width = 300, s2Height = 250;
+    
+    // Scale mapping coordinates
+    const s2ScaleX = d3.scaleLinear().domain([-1.5, 4.5]).range([30, s2Width - 30]);
+    const s2ScaleY = d3.scaleLinear().domain([-1.5, 5.5]).range([s2Height - 30, 30]);
+
+    // Initial random layout
+    let plotPoints = s2Points.map(p => ({
+      name: p.name,
+      x: s2Width/2 + (Math.random() - 0.5) * 80,
+      y: s2Height/2 + (Math.random() - 0.5) * 80,
+      targetX: s2ScaleX(p.x),
+      targetY: s2ScaleY(p.y)
+    }));
+
+    const nodeGroup = s2Svg.append('g');
+
+    // Draw initial dots
+    nodeGroup.selectAll('circle')
+      .data(plotPoints)
+      .join('circle')
+      .attr('cx', d => d.x)
+      .attr('cy', d => d.y)
+      .attr('r', 8)
+      .attr('fill', 'var(--color-accent)');
+
+    nodeGroup.selectAll('text')
+      .data(plotPoints)
+      .join('text')
+      .attr('x', d => d.x + 12)
+      .attr('y', d => d.y + 4)
+      .text(d => d.name)
+      .attr('fill', 'var(--text-main)')
+      .attr('font-size', '12px');
+
+    document.getElementById('btn-animate-mds').addEventListener('click', () => {
+      // Transition coordinates
+      nodeGroup.selectAll('circle')
+        .transition()
+        .duration(2000)
+        .attr('cx', d => d.targetX)
+        .attr('cy', d => d.targetY)
+        .attr('fill', 'var(--color-distance)');
+
+      nodeGroup.selectAll('text')
+        .transition()
+        .duration(2000)
+        .attr('x', d => d.targetX + 12)
+        .attr('y', d => d.targetY + 4);
+    });
+
+
+    // ==========================================
+    // SECTION 3: GRAM MATRIX / CENTERING SLIDER
+    // ==========================================
+    const s3Svg = d3.select('#centering-canvas')
+      .append('svg')
+      .attr('width', '100%')
+      .attr('height', '100%');
+
+    const ptsOrig = [
+      { x: -1, y: 1 },
+      { x: 2, y: 1.5 },
+      { x: 1, y: -1 },
+      { x: -2, y: -1.5 }
+    ];
+
+    const cxC = 150, cyC = 110;
+    const scaleC = 30;
+
+    // Draw axes
+    s3Svg.append('line').attr('x1', 0).attr('y1', cyC).attr('x2', 300).attr('y2', cyC).attr('stroke', 'var(--border-color)');
+    s3Svg.append('line').attr('x1', cxC).attr('y1', 0).attr('x2', cxC).attr('y2', 220).attr('stroke', 'var(--border-color)');
+
+    const dots = s3Svg.selectAll('.dot')
+      .data(ptsOrig)
+      .enter()
+      .append('circle')
+      .attr('r', 6)
+      .attr('fill', 'var(--color-matrix)');
+
+    const centroidCross = s3Svg.append('path')
+      .attr('stroke', 'var(--text-main)')
+      .attr('stroke-width', 2)
+      .attr('fill', 'none');
+
+    function updateCenteringPlot() {
+      const offsetX = parseFloat(document.getElementById('slider-shift-x').value);
+      const offsetY = parseFloat(document.getElementById('slider-shift-y').value);
+
+      document.getElementById('shift-x-val').textContent = offsetX.toFixed(1);
+      document.getElementById('shift-y-val').textContent = offsetY.toFixed(1);
+
+      dots.attr('cx', d => cxC + (d.x + offsetX) * scaleC)
+          .attr('cy', d => cyC - (d.y + offsetY) * scaleC);
+
+      // Centroid cross positioning
+      const centroidX = cxC + offsetX * scaleC;
+      const centroidY = cyC - offsetY * scaleC;
+      centroidCross.attr('d', `M${centroidX-6},${centroidY} L${centroidX+6},${centroidY} M${centroidX},${centroidY-6} L${centroidX},${centroidY+6}`);
+
+      // Re-calculate matrices
+      const currentPts = ptsOrig.map(p => ({ x: p.x + offsetX, y: p.y + offsetY }));
+      
+      // Compute Distance matrix
+      let distStr = '';
+      for (let i = 0; i < 4; i++) {
+        for (let j = 0; j < 4; j++) {
+          const dx = currentPts[i].x - currentPts[j].x;
+          const dy = currentPts[i].y - currentPts[j].y;
+          distStr += Math.sqrt(dx*dx + dy*dy).toFixed(1) + ' ';
+        }
+        distStr += '\n';
+      }
+      document.getElementById('matrix-d-readout').textContent = distStr;
+
+      // Compute Gram matrix B
+      let gramStr = '';
+      for (let i = 0; i < 4; i++) {
+        for (let j = 0; j < 4; j++) {
+          const dotVal = currentPts[i].x * currentPts[j].x + currentPts[i].y * currentPts[j].y;
+          gramStr += (dotVal >= 0 ? ' ' : '') + dotVal.toFixed(1) + ' ';
+        }
+        gramStr += '\n';
+      }
+      document.getElementById('matrix-b-readout').textContent = gramStr;
+    }
+
+    document.getElementById('slider-shift-x').addEventListener('input', updateCenteringPlot);
+    document.getElementById('slider-shift-y').addEventListener('input', updateCenteringPlot);
+    updateCenteringPlot();
+
+
+    // ==========================================
+    // SECTION 4: DOUBLE CENTERING PIPELINE ANIMATION
+    // ==========================================
+    const D2 = [
+      [0, 25, 36],
+      [25, 0, 25],
+      [36, 25, 0]
+    ];
+    let centeringStep = 0;
+
+    function renderCenteringTable(matrix) {
+      const table = document.getElementById('double-centering-table');
+      let html = '';
+      for (let i = 0; i < 3; i++) {
+        html += '<tr>';
+        for (let j = 0; j < 3; j++) {
+          html += `<td id="dc-${i}-${j}">${matrix[i][j].toFixed(2)}</td>`;
+        }
+        html += '</tr>';
+      }
+      table.innerHTML = html;
+    }
+
+    renderCenteringTable(D2);
+
+    const steps = [
+      {
+        title: "Matrix D² (Squared Distances)",
+        explanation: "This is the initial matrix containing squared pairwise distances between the 3 points.",
+        run: () => renderCenteringTable(D2)
+      },
+      {
+        title: "Step 1: Compute Row Means",
+        explanation: "Calculate row means: $d_{1\\cdot}^2 = 20.33, d_{2\\cdot}^2 = 16.67, d_{3\\cdot}^2 = 20.33$. Subtract them from the matrix entries.",
+        run: () => {
+          const rowMeans = [20.33, 16.67, 20.33];
+          const nextMatrix = D2.map((row, i) => row.map(val => val - rowMeans[i]));
+          renderCenteringTable(nextMatrix);
+        }
+      },
+      {
+        title: "Step 2: Center Columns",
+        explanation: "Subtract column means. This centers the matrix along columns to enforce the zero-sum column constraint.",
+        run: () => {
+          const rowMeans = [20.33, 16.67, 20.33];
+          const colMeans = [20.33, 16.67, 20.33];
+          const nextMatrix = D2.map((row, i) => row.map((val, j) => val - rowMeans[i] - colMeans[j]));
+          renderCenteringTable(nextMatrix);
+        }
+      },
+      {
+        title: "Step 3: Add Grand Mean",
+        explanation: "Add the grand mean ($d_{\\cdot\\cdot}^2 = 19.11$) to finish the coordinate projections relative to the origin.",
+        run: () => {
+          const rowMeans = [20.33, 16.67, 20.33];
+          const colMeans = [20.33, 16.67, 20.33];
+          const grandMean = 19.11;
+          const nextMatrix = D2.map((row, i) => row.map((val, j) => val - rowMeans[i] - colMeans[j] + grandMean));
+          renderCenteringTable(nextMatrix);
+        }
+      },
+      {
+        title: "Step 4: Scale by -1/2",
+        explanation: "Finally, multiply by $-\\frac{1}{2}$. This yields the inner product Gram matrix $B$. Notice that each row and column sums to exactly 0.",
+        run: () => {
+          const B_worked = [
+            [10.78, -3.56, -7.22],
+            [-3.56, 7.11, -3.56],
+            [-7.22, -3.56, 10.78]
+          ];
+          renderCenteringTable(B_worked);
+        }
+      }
+    ];
+
+    document.getElementById('btn-centering-step').addEventListener('click', () => {
+      centeringStep = (centeringStep + 1) % steps.length;
+      document.getElementById('double-centering-title').textContent = steps[centeringStep].title;
+      document.getElementById('centering-explanation').textContent = steps[centeringStep].explanation;
+      steps[centeringStep].run();
+      
+      // Trigger MathJax re-render for formulas
+      MathJax.typeset();
+    });
+
+    document.getElementById('btn-centering-reset').addEventListener('click', () => {
+      centeringStep = 0;
+      document.getElementById('double-centering-title').textContent = steps[0].title;
+      document.getElementById('centering-explanation').textContent = steps[0].explanation;
+      steps[0].run();
+    });
+
+
+    // ==========================================
+    // SECTION 5: EIGENDECOMPOSITION & SCREE PLOT
+    // ==========================================
+    const eigenvalues = [18.5, 12.2, 0.4, 0.1, -0.05];
+    const s5Svg = d3.select('#scree-plot-canvas')
+      .append('svg')
+      .attr('width', '100%')
+      .attr('height', '100%');
+
+    const margin5 = { top: 15, right: 15, bottom: 35, left: 35 };
+    const w5 = 350, h5 = 170;
+
+    const x5 = d3.scaleBand().domain([1, 2, 3, 4, 5]).range([margin5.left, w5 - margin5.right]).padding(0.25);
+    const y5 = d3.scaleLinear().domain([-2, 20]).range([h5 - margin5.bottom, margin5.top]);
+
+    s5Svg.append('g')
+      .attr('transform', `translate(0, ${h5 - margin5.bottom})`)
+      .call(d3.axisBottom(x5).tickFormat(d => `Dim ${d}`))
+      .selectAll('text')
+      .attr('fill', 'var(--text-muted)');
+
+    s5Svg.append('g')
+      .attr('transform', `translate(${margin5.left}, 0)`)
+      .call(d3.axisLeft(y5))
+      .selectAll('text')
+      .attr('fill', 'var(--text-muted)');
+
+    s5Svg.selectAll('.bar')
+      .data(eigenvalues)
+      .enter()
+      .append('rect')
+      .attr('x', (d, i) => x5(i + 1))
+      .attr('y', d => d >= 0 ? y5(d) : y5(0))
+      .attr('width', x5.bandwidth())
+      .attr('height', d => Math.abs(y5(d) - y5(0)))
+      .attr('fill', (d, i) => i < 2 ? 'var(--color-eigenvalue)' : 'var(--border-color)')
+      .style('cursor', 'pointer')
+      .on('click', function(event, d) {
+        const dimIdx = eigenvalues.indexOf(d);
+        document.getElementById('selected-ev-label').textContent = `Dimension ${dimIdx + 1} (Eigenvalue: ${d})`;
+        drawProjectionPreview(dimIdx);
+      });
+
+    const projCanvas = d3.select('#projection-preview-canvas')
+      .append('svg')
+      .attr('width', '100%')
+      .attr('height', '100%');
+
+    function drawProjectionPreview(dimIdx) {
+      projCanvas.selectAll('*').remove();
+      
+      const width = 300, height = 150;
+      const testPts = d3.range(50).map(() => {
+        const randVal = (Math.random() - 0.5) * 5;
+        return {
+          val: randVal * Math.sqrt(Math.max(0, eigenvalues[dimIdx])),
+          color: Math.random()
+        };
+      });
+
+      const scaleX = d3.scaleLinear().domain([-15, 15]).range([20, width - 20]);
+      
+      projCanvas.selectAll('circle')
+        .data(testPts)
+        .enter()
+        .append('circle')
+        .attr('cx', d => scaleX(d.val))
+        .attr('cy', height/2)
+        .attr('r', 4)
+        .attr('fill', d => d3.interpolateRainbow(d.color))
+        .attr('opacity', 0.85);
+
+      projCanvas.append('line')
+        .attr('x1', 20)
+        .attr('y1', height/2)
+        .attr('x2', width - 20)
+        .attr('y2', height/2)
+        .attr('stroke', 'var(--border-color)')
+        .attr('stroke-width', 1)
+        .lower();
+    }
+    
+    drawProjectionPreview(0);
+
+
+    // ==========================================
+    // SECTION 6: FULL ISOMAP PIPELINE
+    // ==========================================
+    const s6Container = document.getElementById('isomap-3d-canvas');
+    const s6Scene = new THREE.Scene();
+    s6Scene.background = new THREE.Color(0x03050a);
+
+    const s6Camera = new THREE.PerspectiveCamera(45, s6Container.clientWidth / s6Container.clientHeight, 0.1, 1000);
+    s6Camera.position.set(22, 16, 22);
+
+    let s6Renderer, s6Controls;
+    let webglSupported6 = true;
+    try {
+      s6Renderer = new THREE.WebGLRenderer({ antialias: true });
+      s6Renderer.setSize(s6Container.clientWidth, s6Container.clientHeight);
+      s6Container.appendChild(s6Renderer.domElement);
+      s6Controls = new THREE.OrbitControls(s6Camera, s6Renderer.domElement);
+      s6Controls.enableDamping = true;
+    } catch (e) {
+      console.error("WebGL failed to initialize in Section 6:", e);
+      webglSupported6 = false;
+      s6Container.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--color-formula);font-size:0.9rem;padding:2rem;text-align:center;">WebGL Context Creation Failed. Enable hardware acceleration in browser settings to view 3D simulations.</div>`;
+    }
+
+    s6Scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+    const pointLight = new THREE.PointLight(0xffffff, 0.8);
+    pointLight.position.set(10, 20, 20);
+    s6Scene.add(pointLight);
+
+    const s6Svg = d3.select('#isomap-2d-canvas')
+      .append('svg')
+      .attr('width', '100%')
+      .attr('height', '100%');
+
+    let currentK = 8;
+    let morphFactor = 0;
+
+    swissRollPoints.forEach(p => {
+      p.uTarget = p.t * 2.2 - 20;
+      p.vTarget = p.y * 1.5;
+    });
+
+    const geom6 = new THREE.BufferGeometry();
+    const pos6 = [];
+    const colors6 = [];
+    
+    swissRollPoints.forEach(p => {
+      pos6.push(p.x, p.y, p.z);
+      colorTool.setHSL(p.colorVal * 0.7, 0.8, 0.5);
+      colors6.push(colorTool.r, colorTool.g, colorTool.b);
+    });
+
+    geom6.setAttribute('position', new THREE.Float32BufferAttribute(pos6, 3));
+    geom6.setAttribute('color', new THREE.Float32BufferAttribute(colors6, 3));
+    const pointsMesh6 = new THREE.Points(geom6, new THREE.PointsMaterial({ size: 0.5, vertexColors: true }));
+    s6Scene.add(pointsMesh6);
+
+    const s6Width = 200, s6Height = 280;
+    const s6ScaleX = d3.scaleLinear().domain([-15, 30]).range([15, s6Width - 15]);
+    const s6ScaleY = d3.scaleLinear().domain([-15, 15]).range([s6Height - 15, 15]);
+
+    const projectedNodes = s6Svg.append('g')
+      .selectAll('circle')
+      .data(swissRollPoints)
+      .enter()
+      .append('circle')
+      .attr('r', 3)
+      .attr('fill', d => d3.interpolateRainbow(d.colorVal * 0.7))
+      .attr('opacity', 0.8);
+
+    function updateVisualization() {
+      if (webglSupported6) {
+        const posAttr = geom6.attributes.position;
+        const arr = posAttr.array;
+        
+        swissRollPoints.forEach((p, i) => {
+          arr[i*3] = THREE.MathUtils.lerp(p.x, p.uTarget, morphFactor);
+          arr[i*3+1] = THREE.MathUtils.lerp(p.y, p.vTarget, morphFactor);
+          arr[i*3+2] = THREE.MathUtils.lerp(p.z, 0, morphFactor);
+        });
+        posAttr.needsUpdate = true;
+      }
+
+      projectedNodes
+        .attr('cx', d => THREE.MathUtils.lerp(s6Width/2, s6ScaleX(d.uTarget), morphFactor))
+        .attr('cy', d => THREE.MathUtils.lerp(s6Height/2, s6ScaleY(d.vTarget), morphFactor));
+    }
+
+    updateVisualization();
+
+    let morphing = false;
+    document.getElementById('btn-unroll-play').addEventListener('click', () => {
+      if (morphing) return;
+      morphing = true;
+      let start = null;
+      const duration = 2500;
+
+      function step(timestamp) {
+        if (!start) start = timestamp;
+        const progress = Math.min(1.0, (timestamp - start) / duration);
+        morphFactor = progress;
+        updateVisualization();
+
+        if (progress < 1.0) {
+          requestAnimationFrame(step);
+        } else {
+          morphing = false;
+        }
+      }
+      requestAnimationFrame(step);
+    });
+
+    // Controls for Section 7 (What Could Go Wrong)
+    const kSlider = document.getElementById('slider-k');
+    const kValBadge = document.getElementById('k-val');
+    const failureExplanation = document.getElementById('failure-explanation');
+
+    kSlider.addEventListener('input', (e) => {
+      const k = parseInt(e.target.value);
+      kValBadge.textContent = k;
+      currentK = k;
+
+      if (k >= 20) {
+        failureExplanation.innerHTML = `
+          <div style="color: #fb7185; font-weight: bold; margin-bottom: 0.5rem;">🚨 Short-Circuiting Occurred!</div>
+          When the neighborhood size $k$ is too large ($k = ${k}$), connections form directly across spiral layers. Geodesic distance matrices now contain straight-line shortcuts. The unrolled coordinates will overlap and fold.
+        `;
+      } else if (k < 5) {
+        failureExplanation.innerHTML = `
+          <div style="color: #fbbf24; font-weight: bold; margin-bottom: 0.5rem;">⚠️ Disconnected Components!</div>
+          When $k = ${k}$ is too small, points in adjacent columns fail to connect. The dataset fragments into isolated sub-graphs. Distances between separate components become infinite, rendering MDS unable to compute a unified map.
+        `;
+      } else {
+        failureExplanation.innerHTML = `
+          <div style="color: #2dd4bf; font-weight: bold; margin-bottom: 0.5rem;">✨ Stable Geometry (k = ${k})</div>
+          This size successfully captures local coordinate structures without creating shortcuts across adjacent roll boundaries. The unrolled manifold preserves linear distances along the surface sheet.
+        `;
+      }
+      MathJax.typeset();
+    });
+
+    function animateS6() {
+      requestAnimationFrame(animateS6);
+      if (s6Controls) s6Controls.update();
+      if (s6Renderer) s6Renderer.render(s6Scene, s6Camera);
+    }
+    if (webglSupported6) animateS6();
+
+    // Setup helper mathematical matrix calculations
+    function computeKNN(points, k) {
+      const n = points.length;
+      const adj = Array.from({ length: n }, () => []);
+      for (let i = 0; i < n; i++) {
+        const dists = [];
+        for (let j = 0; j < n; j++) {
+          if (i === j) continue;
+          const dx = points[i].x - points[j].x;
+          const dy = points[i].y - points[j].y;
+          const dz = points[i].z - points[j].z;
+          const d = Math.sqrt(dx*dx + dy*dy + dz*dz);
+          dists.push({ index: j, dist: d });
+        }
+        dists.sort((a, b) => a.dist - b.dist);
+        for (let m = 0; m < Math.min(k, dists.length); m++) {
+          adj[i].push(dists[m]);
+        }
+      }
+      return adj;
+    }
+
+    function runDijkstra(start, adj, n) {
+      const dist = new Array(n).fill(Infinity);
+      const parent = new Array(n).fill(-1);
+      const visited = new Array(n).fill(false);
+      dist[start] = 0;
+
+      for (let count = 0; count < n; count++) {
+        let u = -1;
+        let minDist = Infinity;
+        for (let i = 0; i < n; i++) {
+          if (!visited[i] && dist[i] < minDist) {
+            minDist = dist[i];
+            u = i;
+          }
+        }
+        if (u === -1) break;
+        visited[u] = true;
+
+        for (const neighbor of adj[u]) {
+          const v = neighbor.index;
+          const weight = neighbor.dist;
+          if (!visited[v] && dist[u] + weight < dist[v]) {
+            dist[v] = dist[u] + weight;
+            parent[v] = u;
+          }
+        }
+      }
+      return { dist, parent };
+    }
+
+    // Theme Toggling Logic
+    const themeBtn = document.getElementById('theme-toggle-btn');
+    const sunIcon = document.getElementById('theme-icon-sun');
+    const moonIcon = document.getElementById('theme-icon-moon');
+
+    themeBtn.addEventListener('click', () => {
+      const isLight = document.body.classList.toggle('light-theme');
+      
+      // Update floating button icon
+      if (isLight) {
+        sunIcon.style.display = 'block';
+        moonIcon.style.display = 'none';
+      } else {
+        sunIcon.style.display = 'none';
+        moonIcon.style.display = 'block';
+      }
+      
+      // Update Three.js canvas backgrounds dynamically
+      const bgColor = isLight ? 0xf1f5f9 : 0x03050a;
+      if (webglSupported && s1Scene && s1Scene.background) s1Scene.background.setHex(bgColor);
+      if (webglSupported6 && s6Scene && s6Scene.background) s6Scene.background.setHex(bgColor);
+    });
+  </script>
+</body>
+</html>
